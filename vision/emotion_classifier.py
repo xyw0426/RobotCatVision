@@ -5,6 +5,7 @@ import numpy as np
 import torch
 
 from training.model import EmotionCNN
+from training.model_v2 import EmotionCNNV2
 
 # ==========================================
 # 1. 表情类别
@@ -27,9 +28,11 @@ class EmotionClassifier:
         crop_mode="margin",
         crop_scale=1.3,
         min_face_size=32,
+        model_version="v1",
     ):
         """
         model_path: CNN 权重路径
+        model_version: v1 / v2（必须与权重匹配，不根据文件名猜测）
         device: cpu / cuda
         crop_mode: original / margin
         crop_scale: 扩大裁剪框的倍数
@@ -54,14 +57,31 @@ class EmotionClassifier:
             raise FileNotFoundError(f"Emotion model not found: {model_path}")
 
         # 加载 CNN 网络
-        self.model = EmotionCNN(num_classes=7).to(self.device)
+        model_classes = {
+            "v1": EmotionCNN,
+            "v2": EmotionCNNV2,
+        }
+        if model_version not in model_classes:
+            raise ValueError(
+                f"Unknown model_version: {model_version}. "
+                f"Choose from: {sorted(model_classes)}"
+            )
+
+        self.model_version = model_version
+        self.model = model_classes[model_version](num_classes=7).to(self.device)
 
         weights = torch.load(model_path, map_location=self.device, weights_only=True)
 
-        self.model.load_state_dict(weights)
+        # strict=True：V1 权重配 V2（或反之）时立即报错
+        try:
+            self.model.load_state_dict(weights, strict=True)
+        except RuntimeError as error:
+            raise RuntimeError(
+                f"Cannot load {model_path} as emotion model {model_version}: {error}"
+            ) from error
         self.model.eval()
 
-        print(f"[INFO] EmotionCNN loaded on {self.device}")
+        print(f"[INFO] Emotion model {self.model_version} loaded on {self.device}")
         print(f"[INFO] Crop mode: {self.crop_mode}, " f"scale: {self.crop_scale}")
 
     # ======================================
