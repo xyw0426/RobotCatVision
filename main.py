@@ -18,7 +18,16 @@ BASE_DIR = Path(__file__).resolve().parent
 
 FACE_MODEL = BASE_DIR / "models" / "face_detector.tflite"
 
-EMOTION_MODEL = BASE_DIR / "training" / "outputs" / "emotion_cnn_v1.pth"
+EMOTION_MODEL_VERSION = "v1"  # 可选："v1" 或 "v2"
+
+EMOTION_MODELS = {
+    "v1": BASE_DIR / "training" / "outputs" / "emotion_cnn_v1.pth",
+    "v2": BASE_DIR / "training" / "outputs" / "v2" / "emotion_cnn_v2.pth",
+}
+if EMOTION_MODEL_VERSION not in EMOTION_MODELS:
+    raise ValueError(f"Unknown emotion model: {EMOTION_MODEL_VERSION}")
+
+EMOTION_MODEL = EMOTION_MODELS[EMOTION_MODEL_VERSION]
 
 CAMERA_ID = 0
 FRAME_WIDTH = 640
@@ -76,9 +85,13 @@ def main():
         max_speed=MAX_HEAD_SPEED,
     )
 
-    # 轻量 CNN 默认使用 CPU 推理
+    # CNN 默认使用 CPU 推理；版本由 EMOTION_MODEL_VERSION 决定
     emotion = EmotionClassifier(
-        model_path=EMOTION_MODEL, device="cpu", crop_mode="margin", crop_scale=1.3
+        model_path=EMOTION_MODEL,
+        model_version=EMOTION_MODEL_VERSION,
+        device="cpu",
+        crop_mode="margin",
+        crop_scale=1.3,
     )
 
     # MediaPipe Face Detector
